@@ -455,14 +455,16 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
 }
 .challenge-countdown span {
   color: #b7c1d2;
-  font: 10px 'DM Mono', monospace;
-  letter-spacing: .12em;
+  font: 600 clamp(12px, 1.4vw, 14px) 'DM Mono', monospace;
+  letter-spacing: .1em;
   text-transform: uppercase;
 }
 .challenge-countdown strong {
   color: var(--lime);
-  font: 500 clamp(16px, 3.5vw, 28px) 'DM Mono', monospace;
-  letter-spacing: .04em;
+  width: 100%;
+  white-space: nowrap;
+  font: 500 clamp(14px, 2.2vw, 22px) 'DM Mono', monospace;
+  letter-spacing: .02em;
   text-shadow: 0 0 18px rgba(61, 139, 255, .42);
   font-variant-numeric: tabular-nums;
 }
@@ -793,6 +795,8 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
 @media (max-width: 460px) {
   .challenge-grid { grid-template-columns: 1fr; }
   .challenge-category-grid { grid-template-columns: 1fr; }
+  .challenge-countdown strong { font-size: 10px; letter-spacing: 0; }
+  .challenge-countdown span { font-size: 11px; }
   .profile-card { padding: 20px; }
   .profile-stats { gap: 24px; }
   .profile-category-section { flex-direction: column; align-items: center; }
