@@ -53,7 +53,7 @@
             <label class="admin-field" id="publish-difficulty-field"><span>DIFFICULTY</span><select name="difficulty" required><option value="" disabled selected>Select difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option><option>Super Hard</option><option>Insane</option></select></label>
             <label class="admin-field" id="publish-points-field"><span>POINTS</span><select name="points" required><option value="20">20 POINTS</option><option value="30">30 POINTS</option></select></label>
             <label class="admin-field"><span>AUTHOR</span><input name="author" required /></label>
-            <label class="admin-field admin-field-full"><span>UNLOCK OPTION</span><label class="lock-choice"><input name="unlock_gate" type="checkbox" /> UNLOCKING CHALLENGE — SOLVE THIS FIRST TO ACCESS ALL CHALLENGES</label></label>
+            <div class="admin-field admin-field-full"><span>UNLOCK OPTION</span><label class="lock-choice"><input name="unlock_gate" type="checkbox" /><span>UNLOCKING CHALLENGE — SOLVE THIS FIRST TO ACCESS ALL CHALLENGES</span></label></div>
             <label class="admin-field admin-field-full"><span>DESCRIPTION</span><textarea name="description" required></textarea></label>
             <div class="admin-field admin-field-full">
               <span class="admin-field-label">HINTS</span>
@@ -62,7 +62,7 @@
             </div>
             <label class="admin-field"><span>FLAG (PRIVATE)</span><input name="flag" required /></label>
             <label class="admin-field"><span>SUBMISSION LIMIT</span><input name="submission_limit" type="number" min="1" placeholder="Unlimited" /></label>
-            <label class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /> LOCK CHALLENGE (HIDE FROM USERS)</label></label>
+            <div class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /><span>LOCK / HIDE CHALLENGE</span></label></div>
             <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" multiple /></label>
           </div>
           <button class="submit-button" type="submit"><span>PUBLISH CHALLENGE</span><span>↗</span></button>
@@ -83,6 +83,7 @@
               <label class="admin-field"><span>END DATE & TIME</span><input id="event-end" type="datetime-local" /></label>
             </div>
             <button id="event-schedule-save" class="submit-button" type="button">SAVE EVENT SCHEDULE</button>
+            <button id="event-stop-schedule" class="submit-button" type="button">STOP EVENT SCHEDULE</button>
             <button id="event-toggle" class="submit-button" type="button">UNLOCK CHALLENGES</button>
             <p id="event-status" class="form-status" role="status"></p>
           </div>
@@ -99,7 +100,7 @@
               <label class="admin-field" id="edit-difficulty-field"><span>DIFFICULTY</span><select name="difficulty" required><option>Easy</option><option>Medium</option><option>Hard</option><option>Super Hard</option><option>Insane</option><option>Unknown</option></select></label>
               <label class="admin-field" id="edit-points-field"><span>POINTS</span><select name="points" required></select></label>
               <label class="admin-field"><span>AUTHOR</span><input name="author" required /></label>
-              <label class="admin-field admin-field-full"><span>UNLOCK OPTION</span><label class="lock-choice"><input name="unlock_gate" type="checkbox" /> UNLOCKING CHALLENGE — SOLVE THIS FIRST TO ACCESS ALL CHALLENGES</label></label>
+              <div class="admin-field admin-field-full"><span>UNLOCK OPTION</span><label class="lock-choice"><input name="unlock_gate" type="checkbox" /><span>UNLOCKING CHALLENGE — SOLVE THIS FIRST TO ACCESS ALL CHALLENGES</span></label></div>
               <label class="admin-field admin-field-full"><span>DESCRIPTION</span><textarea name="description" required></textarea></label>
               <div class="admin-field admin-field-full">
                 <span class="admin-field-label">HINTS</span>
@@ -108,8 +109,9 @@
               </div>
               <label class="admin-field"><span>NEW FLAG</span><input name="flag" type="password" placeholder="Leave blank to keep current flag" /></label>
               <label class="admin-field"><span>SUBMISSION LIMIT</span><input name="submission_limit" type="number" min="1" placeholder="Unlimited" /></label>
-              <label class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /> LOCK / HIDE CHALLENGE</label></label>
+              <div class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /><span>LOCK / HIDE CHALLENGE</span></label></div>
               <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" multiple /></label>
+              <div id="admin-edit-existing-files" class="admin-existing-files admin-field-full"></div>
               <div class="admin-challenge-row-actions">
                 <button class="admin-action-button save-action" type="submit">SAVE CHANGES</button>
                 <button id="admin-edit-cancel" class="admin-action-button cancel-action" type="button">CANCEL</button>

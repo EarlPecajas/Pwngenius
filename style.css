@@ -512,6 +512,14 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
   min-height: 58px;
   font-size: 16px;
   padding: 14px 16px;
+  background: #070d18;
+  color: var(--paper);
+  border: 1px solid var(--line);
+  color-scheme: dark;
+}
+.event-schedule-grid input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(84%) sepia(18%) saturate(1500%) hue-rotate(177deg);
 }
 .leaderboard-publish-title {
   width: 100%;
@@ -524,6 +532,11 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
   min-height: 58px;
   font-size: 16px;
   padding: 14px 16px;
+  background: #070d18;
+  color: var(--paper);
+  border: 1px solid var(--line);
+  color-scheme: dark;
+  outline: 0;
 }
 @media (max-width: 620px) {
   .leaderboard-podium { grid-template-columns: 1fr; align-items: stretch; }
@@ -621,7 +634,29 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
 .admin-challenge-edit { width: 100%; min-height: 150px; background: transparent; color: var(--paper); border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .admin-challenge-lock { margin: 0 auto 14px; }
 .lock-choice { display: flex !important; align-items: center; gap: 10px; color: var(--paper); }
-.lock-choice input { width: 18px; height: 18px; accent-color: var(--lime); }
+.lock-choice input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  accent-color: var(--lime);
+}
+.lock-choice span {
+  white-space: nowrap;
+  line-height: 1.35;
+}
+.admin-existing-files {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.admin-challenge-files {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
 .challenge-solvers-toggle { width: calc(100% - 20px); margin: 8px 10px 10px; background: transparent; color: #70c8ff; border: 1px solid var(--line); padding: 9px; font: 9px 'DM Mono', monospace; letter-spacing: .06em; cursor: pointer; }
 .challenge-solvers { margin: 0 10px 10px; display: grid; gap: 6px; color: var(--muted); font: 10px 'DM Mono', monospace; }
 .admin-challenge-card strong { font-size: clamp(20px, 2.5vw, 30px); font-weight: 500; letter-spacing: -.04em; }

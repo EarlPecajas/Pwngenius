@@ -310,6 +310,12 @@ function openChallengeEditor(challenge) {
   form.elements.locked.checked = challenge.locked === true;
   form.elements.unlock_gate.checked = challenge.unlockGate === true;
   syncUnlockGateFields(form, challenge.unlockGate === true);
+  const existingFiles = document.querySelector('#admin-edit-existing-files');
+  existingFiles.innerHTML = challenge.files?.length
+    ? `<span class="admin-field-label">EXISTING CHALLENGE FILES</span><div class="challenge-files admin-challenge-files">${challenge.files.map((file) =>
+      `<a href="${escapeHtml(file.url)}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}">${escapeHtml(file.name)} <span>VIEW / DOWNLOAD ↗</span></a>`
+    ).join('')}</div>`
+    : '<span class="admin-field-label">EXISTING CHALLENGE FILES</span><p class="category-empty">NO FILES ATTACHED</p>';
   form.querySelector('.form-status').textContent = '';
   document.querySelector('#admin-edit-meta').textContent = challenge.unlockGate
     ? 'UNKNOWN / UNKNOWN · UNLOCK CHALLENGE'
@@ -325,6 +331,7 @@ function closeChallengeEditor() {
 async function loadEventState() {
   const result = await adminRequest('/api/admin/event');
   const toggle = document.querySelector('#event-toggle');
+  const stopButton = document.querySelector('#event-stop-schedule');
   const startInput = document.querySelector('#event-start');
   const endInput = document.querySelector('#event-end');
   document.querySelector('#event-state').textContent = result.locked
@@ -332,6 +339,7 @@ async function loadEventState() {
     : 'OPEN — PARTICIPANTS CAN VIEW CHALLENGES';
   toggle.textContent = result.locked ? 'UNLOCK CHALLENGES' : 'LOCK CHALLENGES';
   toggle.dataset.locked = String(result.locked);
+  stopButton.disabled = !result.start && !result.end;
   if (!startInput.value && result.start) startInput.value = result.start.slice(0, 16);
   if (!endInput.value && result.end) endInput.value = result.end.slice(0, 16);
 }
@@ -549,12 +557,38 @@ document.querySelector('#event-schedule-save').addEventListener('click', async (
         end: new Date(endInput.value).toISOString()
       })
     });
+
     await loadEventState();
     status.textContent = 'EVENT SCHEDULE SAVED';
     status.className = 'form-status success';
   } catch (error) {
     status.textContent = error.message;
     status.className = 'form-status error';
+  }
+});
+
+document.querySelector('#event-stop-schedule').addEventListener('click', async () => {
+  const status = document.querySelector('#event-status');
+  const startInput = document.querySelector('#event-start');
+  const endInput = document.querySelector('#event-end');
+  const stopButton = document.querySelector('#event-stop-schedule');
+  stopButton.disabled = true;
+  status.textContent = 'STOPPING EVENT SCHEDULE...';
+  status.className = 'form-status success';
+  try {
+    await adminRequest('/api/admin/event', {
+      method: 'PATCH',
+      body: JSON.stringify({ locked: false, start: '', end: '' })
+    });
+    startInput.value = '';
+    endInput.value = '';
+    await loadEventState();
+    status.textContent = 'EVENT SCHEDULE STOPPED';
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = 'form-status error';
+  } finally {
+    stopButton.disabled = !startInput.value && !endInput.value;
   }
 });
 
