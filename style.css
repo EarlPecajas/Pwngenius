@@ -461,8 +461,8 @@ footer { min-height: 64px; display: flex; align-items: center; justify-content: 
 }
 .challenge-countdown strong {
   color: var(--lime);
-  font: 500 clamp(28px, 5vw, 48px) 'DM Mono', monospace;
-  letter-spacing: .08em;
+  font: 500 clamp(16px, 3.5vw, 28px) 'DM Mono', monospace;
+  letter-spacing: .04em;
   text-shadow: 0 0 18px rgba(61, 139, 255, .42);
   font-variant-numeric: tabular-nums;
 }
