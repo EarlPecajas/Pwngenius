@@ -125,13 +125,16 @@ async function uploadChallengeFiles(challengeId, files) {
     if (buffer.length > 4 * 1024 * 1024) {
       throw new Error(`File exceeds 4 MB: ${file.name}`);
     }
+    const contentType = /\.zip$/i.test(file.name)
+      ? 'application/zip'
+      : match[1] || file.type || 'application/octet-stream';
     const fileName = `${Date.now()}-${safeFileName(file.name)}`;
     await supabaseStorageRequest(
       `object/challenge-files/${encodeURIComponent(challengeId)}/${encodeURIComponent(fileName)}`,
       {
         method: 'POST',
         headers: {
-          'Content-Type': match[1] || file.type || 'application/octet-stream',
+          'Content-Type': contentType,
           'x-upsert': 'true'
         },
         body: buffer

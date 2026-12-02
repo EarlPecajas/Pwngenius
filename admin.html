@@ -63,7 +63,7 @@
             <label class="admin-field"><span>FLAG (PRIVATE)</span><input name="flag" required /></label>
             <label class="admin-field"><span>SUBMISSION LIMIT</span><input name="submission_limit" type="number" min="1" placeholder="Unlimited" /></label>
             <div class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /><span>LOCK / HIDE CHALLENGE</span></label></div>
-            <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" multiple /></label>
+            <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" accept=".zip,application/zip,application/x-zip-compressed,*/*" multiple /></label>
           </div>
           <button class="submit-button" type="submit"><span>PUBLISH CHALLENGE</span><span>↗</span></button>
           <p id="challenge-status" class="form-status" role="status"></p>
@@ -110,7 +110,7 @@
               <label class="admin-field"><span>NEW FLAG</span><input name="flag" type="password" placeholder="Leave blank to keep current flag" /></label>
               <label class="admin-field"><span>SUBMISSION LIMIT</span><input name="submission_limit" type="number" min="1" placeholder="Unlimited" /></label>
               <div class="admin-field"><span>VISIBILITY</span><label class="lock-choice"><input name="locked" type="checkbox" /><span>LOCK / HIDE CHALLENGE</span></label></div>
-              <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" multiple /></label>
+              <label class="admin-field admin-field-full"><span>CHALLENGE FILES</span><input name="challenge_files" type="file" accept=".zip,application/zip,application/x-zip-compressed,*/*" multiple /></label>
               <div id="admin-edit-existing-files" class="admin-existing-files admin-field-full"></div>
               <div class="admin-challenge-row-actions">
                 <button class="admin-action-button save-action" type="submit">SAVE CHANGES</button>
