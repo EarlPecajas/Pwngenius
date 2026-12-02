@@ -101,8 +101,7 @@ function safeFileName(fileName) {
   return fileName.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'challenge-file';
 }
 
-async function uploadChallengeFiles(challengeId, files) {
-  if (!Array.isArray(files) || !files.length) return [];
+async function ensureChallengeFilesBucket() {
   try {
     await supabaseStorageRequest('bucket', {
       method: 'POST',
@@ -112,6 +111,11 @@ async function uploadChallengeFiles(challengeId, files) {
   } catch (error) {
     if (!String(error.message).includes('409') && !String(error.message).includes('already')) throw error;
   }
+}
+
+async function uploadChallengeFiles(challengeId, files) {
+  if (!Array.isArray(files) || !files.length) return [];
+  await ensureChallengeFilesBucket();
 
   const uploadedFiles = [];
   for (const file of files) {
@@ -281,6 +285,48 @@ module.exports = async function handler(request, response) {
     if (request.method === 'POST') {
       await requireAdmin(request);
       const body = request.body || {};
+      if (body.action === 'create-upload-url') {
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const fileSize = body.file_size;
+        if (!id || !name || !Number.isInteger(fileSize) || fileSize < 1) {
+          return response.status(400).json({ error: 'Challenge ID, file name, and file size are required' });
+        }
+        if (fileSize > 4 * 1024 * 1024) {
+          return response.status(400).json({ error: `File exceeds 4 MB: ${name}` });
+        }
+
+        await ensureChallengeFilesBucket();
+        const fileName = `${Date.now()}-${crypto.randomUUID()}-${safeFileName(name)}`;
+        const path = `${id}/${fileName}`;
+        const signedUpload = await supabaseStorageRequest(
+          `object/upload/sign/challenge-files/${encodeURIComponent(id)}/${encodeURIComponent(fileName)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ upsert: true })
+          }
+        );
+        if (typeof signedUpload?.token !== 'string' || !signedUpload.token) {
+          throw new Error('Supabase did not return a signed upload token');
+        }
+        return response.status(200).json({ path, token: signedUpload.token });
+      }
+
+      if (body.action === 'register-uploaded-file') {
+        const id = typeof body.id === 'string' ? body.id.trim() : '';
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const path = typeof body.path === 'string' ? body.path : '';
+        const [pathChallengeId, fileName, ...extraSegments] = path.split('/');
+        if (!id || !name || pathChallengeId !== id || !fileName || extraSegments.length || safeFileName(fileName) !== fileName) {
+          return response.status(400).json({ error: 'Invalid uploaded file details' });
+        }
+        const existingFiles = await getChallengeFiles(id);
+        const url = `${process.env.SUPABASE_URL}/storage/v1/object/public/challenge-files/${encodeURIComponent(id)}/${encodeURIComponent(fileName)}`;
+        await setChallengeFiles(id, [...existingFiles, { name, url }]);
+        return response.status(200).json({ success: true });
+      }
+
       const unlockGate = body.unlock_gate === true;
       const required = unlockGate
         ? ['title', 'description', 'hint', 'flag', 'author']

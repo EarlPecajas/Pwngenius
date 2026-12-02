@@ -87,19 +87,40 @@ document.querySelector('#add-edit-hint').addEventListener('click', () => {
 
 addHintRow(document.querySelector('#publish-hint-list'));
 
-async function readChallengeFiles(form) {
+async function uploadSelectedChallengeFiles(challengeId, form, statusElement) {
   const input = form.elements.challenge_files;
-  if (!input || !input.files.length) return [];
-  return Promise.all(Array.from(input.files).map((file) => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({
-      name: file.name,
-      type: file.type || 'application/octet-stream',
-      data: reader.result
+  if (!input || !input.files.length) return;
+  for (const file of input.files) {
+    if (file.size > 4 * 1024 * 1024) {
+      throw new Error(`File exceeds 4 MB: ${file.name}`);
+    }
+    statusElement.textContent = `UPLOADING ${file.name}...`;
+    const { path, token } = await adminRequest('/api/challenges', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'create-upload-url',
+        id: challengeId,
+        name: file.name,
+        file_size: file.size
+      })
     });
-    reader.onerror = () => reject(new Error(`Unable to read ${file.name}`));
-    reader.readAsDataURL(file);
-  })));
+    const contentType = /\.zip$/i.test(file.name)
+      ? 'application/zip'
+      : file.type || 'application/octet-stream';
+    const { error } = await supabaseClient.storage
+      .from('challenge-files')
+      .uploadToSignedUrl(path, token, file, { contentType });
+    if (error) throw new Error(`Unable to upload ${file.name}: ${error.message}`);
+    await adminRequest('/api/challenges', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'register-uploaded-file',
+        id: challengeId,
+        name: file.name,
+        path
+      })
+    });
+  }
 }
 
 function loginStatus(message, type = 'error') {
@@ -386,9 +407,10 @@ async function updateChallenge(event, form) {
   values.submission_limit = values.submission_limit ? Number(values.submission_limit) : null;
   values.locked = form.elements.locked.checked;
   values.unlock_gate = form.elements.unlock_gate.checked;
+  delete values.challenge_files;
   try {
-    values.challenge_files = await readChallengeFiles(form);
     await adminRequest('/api/challenges', { method: 'PATCH', body: JSON.stringify(values) });
+    await uploadSelectedChallengeFiles(form.dataset.challengeId, form, statusElement);
     statusElement.textContent = 'SAVED';
     statusElement.className = 'form-status success';
     await loadChallenges();
@@ -439,8 +461,15 @@ async function adminRequest(path, options = {}) {
       ...(options.headers || {})
     }
   });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Request failed');
+  const responseText = await response.text();
+  let body;
+  try {
+    body = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    if (!response.ok) throw new Error(responseText || `Request failed (${response.status})`);
+    throw new Error('Server returned an invalid response.');
+  }
+  if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
   return body;
 }
 
@@ -504,9 +533,10 @@ document.querySelector('#challenge-form').addEventListener('submit', async (even
   values.submission_limit = values.submission_limit ? Number(values.submission_limit) : null;
   values.locked = form.elements.locked.checked;
   values.unlock_gate = form.elements.unlock_gate.checked;
+  delete values.challenge_files;
   try {
-    values.challenge_files = await readChallengeFiles(form);
-    await adminRequest('/api/challenges', { method: 'POST', body: JSON.stringify(values) });
+    const { challenge } = await adminRequest('/api/challenges', { method: 'POST', body: JSON.stringify(values) });
+    await uploadSelectedChallengeFiles(challenge.id, form, document.querySelector('#challenge-status'));
     form.reset();
     const publishHintList = form.querySelector('#publish-hint-list');
     publishHintList.innerHTML = '';
