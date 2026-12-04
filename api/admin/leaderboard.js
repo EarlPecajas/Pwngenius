@@ -115,6 +115,11 @@ module.exports = async function handler(request, response) {
       return response.status(200).json({ success: true, scoreResetAt });
     }
 
+    if (action === 'reset-logs' && request.method === 'DELETE') {
+      await supabaseRequest('submissions?correct=in.(true,false)', { method: 'DELETE' });
+      return response.status(200).json({ success: true });
+    }
+
     if (action === 'logs' && request.method === 'GET') {
       const [submissions, challenges, profiles] = await Promise.all([
         supabaseRequest('submissions?select=user_id,challenge_id,created_at,correct&order=created_at.desc'),

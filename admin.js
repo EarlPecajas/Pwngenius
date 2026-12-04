@@ -847,6 +847,33 @@ document.querySelector('#solves-difficulty').addEventListener('change', () => {
 document.querySelector('#submission-log-result-filter').addEventListener('change', () => {
   loadSubmissionLogs();
 });
+document.querySelector('#reset-submission-logs-button').addEventListener('click', async (event) => {
+  const confirmed = window.confirm(
+    'Permanently delete all submission logs? This also resets current scores, solved challenges, and submission-limit counts. This cannot be undone.'
+  );
+  if (!confirmed) return;
+
+  const button = event.currentTarget;
+  const status = document.querySelector('#admin-dashboard-status');
+  button.disabled = true;
+  try {
+    await adminRequest('/api/admin/leaderboard?action=reset-logs', { method: 'DELETE' });
+    status.textContent = 'ALL SUBMISSION LOGS RESET';
+    status.className = 'form-status success';
+    await Promise.all([
+      loadChallenges(),
+      loadLeaderboard(),
+      loadSolvesChart(),
+      loadSubmissionStats(),
+      loadSubmissionLogs()
+    ]);
+  } catch (error) {
+    status.textContent = error.message;
+    status.className = 'form-status error';
+  } finally {
+    button.disabled = false;
+  }
+});
 
 document.querySelector('#admin-login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
