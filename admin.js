@@ -75,6 +75,16 @@ function syncUnlockGateFields(form, isGate) {
     if (form.elements.category) form.elements.category.value = 'Unknown';
     if (form.elements.difficulty) form.elements.difficulty.value = 'Unknown';
   }
+  syncWebsiteUrlField(form);
+}
+
+function syncWebsiteUrlField(form) {
+  const isWebExploitation = form.elements.category?.value === 'Web Exploitation';
+  const field = form.querySelector('[data-website-url-field]');
+  if (field) field.classList.toggle('hidden', !isWebExploitation);
+  if (!isWebExploitation && form.elements.website_url) {
+    form.elements.website_url.value = '';
+  }
 }
 
 document.querySelector('#add-publish-hint').addEventListener('click', () => {
@@ -320,6 +330,8 @@ function openChallengeEditor(challenge) {
   form.elements.difficulty.value = challenge.difficulty;
   form.elements.author.value = challenge.author || 'Anonymous';
   form.elements.description.value = challenge.description;
+  form.elements.website_url.value = challenge.website_url || '';
+  syncWebsiteUrlField(form);
   const editHintList = form.querySelector('#edit-hint-list');
   editHintList.innerHTML = '';
   const hints = parseHints(challenge.hint);
@@ -538,6 +550,7 @@ document.querySelector('#challenge-form').addEventListener('submit', async (even
     const { challenge } = await adminRequest('/api/challenges', { method: 'POST', body: JSON.stringify(values) });
     await uploadSelectedChallengeFiles(challenge.id, form, document.querySelector('#challenge-status'));
     form.reset();
+    syncWebsiteUrlField(form);
     const publishHintList = form.querySelector('#publish-hint-list');
     publishHintList.innerHTML = '';
     addHintRow(publishHintList);
@@ -555,6 +568,14 @@ document.querySelector('#challenge-form').addEventListener('submit', async (even
 
 document.querySelector('#challenge-form').elements.difficulty.addEventListener('change', (event) => {
   syncDifficultyPoints(event.currentTarget.form, event.target.value);
+});
+
+document.querySelector('#challenge-form').elements.category.addEventListener('change', (event) => {
+  syncWebsiteUrlField(event.currentTarget.form);
+});
+
+document.querySelector('#admin-edit-form').elements.category.addEventListener('change', (event) => {
+  syncWebsiteUrlField(event.currentTarget.form);
 });
 
 document.querySelector('#challenge-form').elements.unlock_gate.addEventListener('change', (event) => {

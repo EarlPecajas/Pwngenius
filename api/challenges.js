@@ -27,6 +27,21 @@ function validateDifficultyPoints(difficulty, points) {
   }
 }
 
+function normalizeWebsiteUrl(value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (typeof value !== 'string') return null;
+  const websiteUrl = value.trim();
+  if (!websiteUrl) return '';
+  try {
+    const parsedUrl = new URL(websiteUrl);
+    return parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:'
+      ? parsedUrl.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const UNLOCK_GATE_SETTING = 'challenge_unlock_gate_id';
 
 async function getUnlockGateId() {
@@ -194,7 +209,7 @@ module.exports = async function handler(request, response) {
       }
       const unlockGateId = await getUnlockGateId();
       const challenges = await supabaseRequest(
-        'challenges?select=id,name,category,difficulty,description,hint,author,points,locked,created_at&order=created_at.desc'
+        'challenges?select=id,name,category,difficulty,description,website_url,hint,author,points,locked,created_at&order=created_at.desc'
       );
       const [submissions, allCorrectSubmissions, limitSettings, fileSettings, profiles] = await Promise.all([
         supabaseRequest(`submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct`),
@@ -334,6 +349,10 @@ module.exports = async function handler(request, response) {
       if (required.some((field) => typeof body[field] !== 'string' || !body[field].trim())) {
         return response.status(400).json({ error: 'All challenge fields are required' });
       }
+      const websiteUrl = normalizeWebsiteUrl(body.website_url);
+      if (websiteUrl === null) {
+        return response.status(400).json({ error: 'Website URL must use http or https' });
+      }
       const id = body.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const points = unlockGate ? 0 : (Number.isInteger(body.points) ? body.points : 100);
       if (!unlockGate) validateDifficultyPoints(body.difficulty.trim(), points);
@@ -343,6 +362,7 @@ module.exports = async function handler(request, response) {
           category: unlockGate ? 'Unknown' : body.category.trim(),
           difficulty: unlockGate ? 'Unknown' : body.difficulty.trim(),
           description: body.description.trim(),
+          website_url: websiteUrl,
           hint: body.hint.trim(),
           author: body.author.trim(),
           flag_hash: hashFlag(body.flag.trim()),
@@ -378,6 +398,12 @@ module.exports = async function handler(request, response) {
         return response.status(400).json({ error: 'Challenge ID and all challenge fields are required' });
       }
 
+      const websiteUrl = body.website_url === undefined
+        ? undefined
+        : normalizeWebsiteUrl(body.website_url);
+      if (websiteUrl === null) {
+        return response.status(400).json({ error: 'Website URL must use http or https' });
+      }
       const update = {
         name: body.title.trim(),
         category: body.unlock_gate === true ? 'Unknown' : body.category.trim(),
@@ -386,6 +412,7 @@ module.exports = async function handler(request, response) {
         hint: body.hint.trim(),
         author: body.author.trim()
       };
+      if (websiteUrl !== undefined) update.website_url = websiteUrl;
       const points = body.unlock_gate === true ? 0 : (Number.isInteger(body.points) ? body.points : null);
       if (body.unlock_gate !== true && points !== null) validateDifficultyPoints(body.difficulty.trim(), points);
       if (typeof body.flag === 'string' && body.flag.trim()) {

@@ -4,6 +4,7 @@ create table if not exists public.challenges (
   category text not null default 'General',
   difficulty text not null default 'Beginner',
   description text not null default '',
+  website_url text not null default '',
   hint text not null default '',
   author text not null default 'Anonymous',
   flag_hash text not null,
@@ -24,6 +25,7 @@ create table if not exists public.profiles (
 alter table public.challenges add column if not exists category text not null default 'General';
 alter table public.challenges add column if not exists difficulty text not null default 'Beginner';
 alter table public.challenges add column if not exists description text not null default '';
+alter table public.challenges add column if not exists website_url text not null default '';
 alter table public.challenges add column if not exists hint text not null default '';
 alter table public.challenges add column if not exists author text not null default 'Anonymous';
 alter table public.challenges add column if not exists locked boolean not null default false;

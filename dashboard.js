@@ -201,6 +201,26 @@ function openChallenge(challenge) {
   document.querySelector('#modal-view-solvers').textContent =
     `VIEW ${challenge.solveCount || 0} SOLVER${challenge.solveCount === 1 ? '' : 'S'}`;
   document.querySelector('#modal-description').textContent = challenge.description;
+  const websiteLink = document.querySelector('#modal-website-link');
+  websiteLink.replaceChildren();
+  let websiteUrl = '';
+  if (challenge.category === 'Web Exploitation' && typeof challenge.website_url === 'string') {
+    try {
+      const parsedUrl = new URL(challenge.website_url);
+      if (parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:') {
+        websiteUrl = parsedUrl.href;
+      }
+    } catch {}
+  }
+  if (websiteUrl) {
+    const link = document.createElement('a');
+    link.href = websiteUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Link';
+    websiteLink.append('Access the website here: ', link);
+  }
+  websiteLink.classList.toggle('hidden', !websiteUrl);
   const hintContainer = document.querySelector('#modal-hint');
   let hints = [];
   if (Array.isArray(challenge.hint)) hints = challenge.hint;
