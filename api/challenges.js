@@ -1,5 +1,13 @@
 const crypto = require('crypto');
-const { requireAdmin, sendError, supabaseRequest, supabaseStorageRequest, getAuthenticatedUser } = require('./_supabase');
+const {
+  countsTowardScore,
+  getAuthenticatedUser,
+  getScoreResetAt,
+  requireAdmin,
+  sendError,
+  supabaseRequest,
+  supabaseStorageRequest
+} = require('./_supabase');
 
 function hashFlag(flag) {
   if (!process.env.FLAG_HMAC_SECRET) {
@@ -211,20 +219,22 @@ module.exports = async function handler(request, response) {
       const challenges = await supabaseRequest(
         'challenges?select=id,name,category,difficulty,description,website_url,hint,author,points,locked,created_at&order=created_at.desc'
       );
-      const [submissions, allCorrectSubmissions, limitSettings, fileSettings, profiles] = await Promise.all([
-        supabaseRequest(`submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct`),
+      const [submissions, allCorrectSubmissions, limitSettings, fileSettings, profiles, scoreResetAt] = await Promise.all([
+        supabaseRequest(`submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct,created_at`),
         supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at'),
         supabaseRequest('site_settings?key=like.challenge_submission_limit:*&select=key,value'),
         supabaseRequest('site_settings?key=like.challenge_files:*&select=key,value'),
-        supabaseRequest('profiles?select=id,full_name,username')
+        supabaseRequest('profiles?select=id,full_name,username'),
+        getScoreResetAt()
       ]);
       const solvedIds = new Set(
-        submissions.filter((submission) => submission.correct).map((submission) => submission.challenge_id)
+        submissions.filter((submission) => submission.correct
+          && countsTowardScore(submission, scoreResetAt)).map((submission) => submission.challenge_id)
       );
       const solversByChallenge = new Map();
       const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
       allCorrectSubmissions.forEach((submission) => {
-        if (!submission.user_id) return;
+        if (!submission.user_id || !countsTowardScore(submission, scoreResetAt)) return;
         if (!solversByChallenge.has(submission.challenge_id)) {
           solversByChallenge.set(submission.challenge_id, new Map());
         }
@@ -236,6 +246,7 @@ module.exports = async function handler(request, response) {
       });
       const attemptCounts = new Map();
       submissions.forEach((submission) => {
+        if (submission.correct && !countsTowardScore(submission, scoreResetAt)) return;
         attemptCounts.set(
           submission.challenge_id,
           (attemptCounts.get(submission.challenge_id) || 0) + 1

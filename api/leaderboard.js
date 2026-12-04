@@ -1,4 +1,10 @@
-const { getAuthenticatedUser, sendError, supabaseRequest } = require('./_supabase');
+const {
+  countsTowardScore,
+  getAuthenticatedUser,
+  getScoreResetAt,
+  sendError,
+  supabaseRequest
+} = require('./_supabase');
 
 module.exports = async function handler(request, response) {
   if (request.method !== 'GET') {
@@ -37,23 +43,25 @@ module.exports = async function handler(request, response) {
         });
       }
     }
-    const [profiles, submissions, challenges] = await Promise.all([
+    const [profiles, submissions, challenges, scoreResetAt] = await Promise.all([
       supabaseRequest('profiles?select=id,username'),
       supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at'),
-      supabaseRequest('challenges?select=id,points')
+      supabaseRequest('challenges?select=id,points'),
+      getScoreResetAt()
     ]);
     const currentProfile = profiles.find((profile) => profile.id === user.id);
 
     const points = new Map(challenges.map((challenge) => [challenge.id, challenge.points]));
     const solved = new Map();
     submissions.forEach((submission) => {
-      if (!submission.user_id) return;
+      if (!submission.user_id || !countsTowardScore(submission, scoreResetAt)) return;
       if (!solved.has(submission.user_id)) solved.set(submission.user_id, new Set());
       solved.get(submission.user_id).add(submission.challenge_id);
     });
     const firstSolveByChallenge = new Map();
     submissions.forEach((submission) => {
-      if (!submission.user_id || !submission.created_at) return;
+      if (!submission.user_id || !submission.created_at
+        || !countsTowardScore(submission, scoreResetAt)) return;
       const key = `${submission.user_id}:${submission.challenge_id}`;
       const current = firstSolveByChallenge.get(key);
       if (!current || new Date(submission.created_at) < new Date(current)) {

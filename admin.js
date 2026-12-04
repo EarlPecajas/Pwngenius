@@ -214,6 +214,8 @@ async function loadSubmissionLogs() {
   const count = document.querySelector('#submission-logs-count');
   try {
     const query = getSolvesFilterQuery();
+    const resultFilter = document.querySelector('#submission-log-result-filter').value;
+    if (resultFilter !== 'all') query.set('result', resultFilter);
     const queryParams = query.size ? `&${query}` : '';
     const { data } = await adminRequest(
       `/api/admin/leaderboard?action=logs${queryParams}&nocache=${Date.now()}`
@@ -841,6 +843,9 @@ document.querySelector('#solves-difficulty').addEventListener('change', () => {
     document.querySelector('#solves-chart-legend').innerHTML =
       `<p class="form-status error">${escapeHtml(error.message)}</p>`;
   });
+});
+document.querySelector('#submission-log-result-filter').addEventListener('change', () => {
+  loadSubmissionLogs();
 });
 
 document.querySelector('#admin-login-form').addEventListener('submit', async (event) => {

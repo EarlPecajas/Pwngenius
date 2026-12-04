@@ -165,7 +165,15 @@
         <section class="submission-logs-card" aria-labelledby="submission-logs-title">
           <div class="submission-logs-heading">
             <h3 id="submission-logs-title">SUBMISSION LOGS</h3>
-            <span id="submission-logs-count">0 ENTRIES</span>
+            <div class="submission-logs-controls">
+              <label for="submission-log-result-filter">RESULT</label>
+              <select id="submission-log-result-filter">
+                <option value="all">ALL</option>
+                <option value="wrong">WRONG</option>
+                <option value="correct">CORRECT</option>
+              </select>
+              <span id="submission-logs-count">0 ENTRIES</span>
+            </div>
           </div>
           <div class="submission-logs-table">
             <div class="submission-logs-header">

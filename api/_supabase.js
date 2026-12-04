@@ -21,6 +21,23 @@ async function supabaseRequest(path, options = {}) {
   return body ? JSON.parse(body) : null;
 }
 
+async function getScoreResetAt() {
+  const settings = await supabaseRequest(
+    'site_settings?key=eq.score_reset_at&select=value&limit=1'
+  );
+  const scoreResetAt = settings[0]?.value || null;
+  if (scoreResetAt && !Number.isFinite(Date.parse(scoreResetAt))) {
+    throw new Error('Stored score reset timestamp is invalid');
+  }
+  return scoreResetAt;
+}
+
+function countsTowardScore(submission, scoreResetAt) {
+  if (!scoreResetAt) return true;
+  const submittedAt = Date.parse(submission.created_at);
+  return Number.isFinite(submittedAt) && submittedAt > Date.parse(scoreResetAt);
+}
+
 async function supabaseStorageRequest(path, options = {}) {
   const response = await fetch(`${process.env.SUPABASE_URL}/storage/v1/${path}`, {
     ...options,
@@ -89,8 +106,10 @@ function sendError(response, error) {
 
 module.exports = {
   getAuthenticatedUser,
+  getScoreResetAt,
   requireAdmin,
   sendError,
+  countsTowardScore,
   supabaseRequest,
   supabaseStorageRequest
 };

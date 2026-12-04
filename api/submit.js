@@ -1,5 +1,11 @@
 const crypto = require('crypto');
-const { getAuthenticatedUser, sendError, supabaseRequest } = require('./_supabase');
+const {
+  countsTowardScore,
+  getAuthenticatedUser,
+  getScoreResetAt,
+  sendError,
+  supabaseRequest
+} = require('./_supabase');
 
 function hashFlag(flag) {
   if (!process.env.FLAG_HMAC_SECRET) {
@@ -23,12 +29,13 @@ module.exports = async function handler(request, response) {
     const flag = typeof request.body?.flag === 'string' ? request.body.flag.trim() : '';
     if (!challengeId || !flag) return response.status(400).json({ correct: false });
 
-    const [scheduleSettings, gateSettings, challengeRows, previousCorrect, limitSettings] = await Promise.all([
+    const [scheduleSettings, gateSettings, challengeRows, previousCorrect, limitSettings, scoreResetAt] = await Promise.all([
       supabaseRequest('site_settings?key=in.(challenges_locked,event_start,event_end)&select=key,value'),
       supabaseRequest('site_settings?key=eq.challenge_unlock_gate_id&select=value&limit=1'),
       supabaseRequest(`challenges?id=eq.${encodeURIComponent(challengeId)}&select=id,flag_hash,locked&limit=1`),
-      supabaseRequest(`submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(challengeId)}&correct=eq.true&select=id&limit=1`),
-      supabaseRequest(`site_settings?key=eq.${encodeURIComponent(`challenge_submission_limit:${challengeId}`)}&select=value&limit=1`)
+      supabaseRequest(`submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(challengeId)}&correct=eq.true&select=created_at`),
+      supabaseRequest(`site_settings?key=eq.${encodeURIComponent(`challenge_submission_limit:${challengeId}`)}&select=value&limit=1`),
+      getScoreResetAt()
     ]);
     const scheduleValues = Object.fromEntries(scheduleSettings.map((setting) => [setting.key, setting.value]));
     const now = Date.now();
@@ -47,13 +54,13 @@ module.exports = async function handler(request, response) {
     const unlockGateId = gateSettings[0]?.value || null;
     if (unlockGateId && challengeId !== unlockGateId) {
       const gateSolved = await supabaseRequest(
-        `submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(unlockGateId)}&correct=eq.true&select=id&limit=1`
+        `submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(unlockGateId)}&correct=eq.true&select=created_at`
       );
-      if (!gateSolved.length) {
+      if (!gateSolved.some((submission) => countsTowardScore(submission, scoreResetAt))) {
         return response.status(423).json({ error: 'Solve the unlocking challenge first' });
       }
     }
-    if (previousCorrect.length) {
+    if (previousCorrect.some((submission) => countsTowardScore(submission, scoreResetAt))) {
       return response.status(200).json({ correct: true, alreadySolved: true });
     }
 
@@ -64,9 +71,11 @@ module.exports = async function handler(request, response) {
       : null;
     if (Number.isInteger(submissionLimit) && submissionLimit >= 1) {
       const attempts = await supabaseRequest(
-        `submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(challengeId)}&select=id`
+        `submissions?user_id=eq.${encodeURIComponent(user.id)}&challenge_id=eq.${encodeURIComponent(challengeId)}&select=correct,created_at`
       );
-      if (attempts.length >= submissionLimit) {
+      const submissionCount = attempts.filter((submission) => !submission.correct
+        || countsTowardScore(submission, scoreResetAt)).length;
+      if (submissionCount >= submissionLimit) {
         return response.status(429).json({ error: 'Submission limit reached', correct: false });
       }
     }

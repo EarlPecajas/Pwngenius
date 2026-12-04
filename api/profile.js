@@ -1,4 +1,10 @@
-const { getAuthenticatedUser, sendError, supabaseRequest } = require('./_supabase');
+const {
+  countsTowardScore,
+  getAuthenticatedUser,
+  getScoreResetAt,
+  sendError,
+  supabaseRequest
+} = require('./_supabase');
 
 module.exports = async function handler(request, response) {
   try {
@@ -25,9 +31,12 @@ module.exports = async function handler(request, response) {
         });
         profile = created?.[0];
       }
-      const submissions = await supabaseRequest(
-        `submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct`
-      );
+      const [submissions, scoreResetAt] = await Promise.all([
+        supabaseRequest(
+          `submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct,created_at`
+        ),
+        getScoreResetAt()
+      ]);
       const challenges = await supabaseRequest('challenges?select=id,points,category');
       const challengeDetails = new Map(challenges.map((challenge) => [
         challenge.id,
@@ -35,7 +44,10 @@ module.exports = async function handler(request, response) {
       ]));
       const correctSubmissions = submissions.filter((submission) => submission.correct);
       const wrongSubmissionCount = submissions.length - correctSubmissions.length;
-      const solvedIds = new Set(correctSubmissions.map((submission) => submission.challenge_id));
+      const scoredSubmissions = correctSubmissions.filter((submission) => (
+        countsTowardScore(submission, scoreResetAt)
+      ));
+      const solvedIds = new Set(scoredSubmissions.map((submission) => submission.challenge_id));
       const totalScore = [...solvedIds].reduce((total, challengeId) => (
         total + (challengeDetails.get(challengeId)?.points || 0)
       ), 0);

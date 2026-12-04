@@ -1,4 +1,10 @@
-const { requireAdmin, sendError, supabaseRequest } = require('../_supabase');
+const {
+  countsTowardScore,
+  getScoreResetAt,
+  requireAdmin,
+  sendError,
+  supabaseRequest
+} = require('../_supabase');
 
 module.exports = async function handler(request, response) {
   try {
@@ -49,16 +55,17 @@ module.exports = async function handler(request, response) {
 
     if (action === 'save-copy' && request.method === 'POST') {
       const title = typeof request.body?.title === 'string' ? request.body.title.trim() : '';
-      const [profiles, submissions, challenges] = await Promise.all([
+      const [profiles, submissions, challenges, scoreResetAt] = await Promise.all([
         supabaseRequest('profiles?select=id,username'),
         supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at'),
-        supabaseRequest('challenges?select=id,points')
+        supabaseRequest('challenges?select=id,points'),
+        getScoreResetAt()
       ]);
       const points = new Map(challenges.map((challenge) => [challenge.id, challenge.points]));
       const solved = new Map();
       const firstSolveByChallenge = new Map();
       submissions.forEach((submission) => {
-        if (!submission.user_id) return;
+        if (!submission.user_id || !countsTowardScore(submission, scoreResetAt)) return;
         if (!solved.has(submission.user_id)) solved.set(submission.user_id, new Set());
         solved.get(submission.user_id).add(submission.challenge_id);
         if (submission.created_at) {
@@ -99,8 +106,13 @@ module.exports = async function handler(request, response) {
     }
 
     if (action === 'reset' && request.method === 'DELETE') {
-      await supabaseRequest('submissions?correct=eq.true', { method: 'DELETE' });
-      return response.status(200).json({ success: true });
+      const scoreResetAt = new Date().toISOString();
+      await supabaseRequest('site_settings?on_conflict=key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ key: 'score_reset_at', value: scoreResetAt })
+      });
+      return response.status(200).json({ success: true, scoreResetAt });
     }
 
     if (action === 'logs' && request.method === 'GET') {
@@ -113,11 +125,16 @@ module.exports = async function handler(request, response) {
       const profileMap = new Map(profiles.map((profile) => [profile.id, profile]));
       const categoryFilter = typeof request.query?.category === 'string' ? request.query.category : '';
       const difficultyFilter = typeof request.query?.difficulty === 'string' ? request.query.difficulty : '';
+      const resultFilter = typeof request.query?.result === 'string' ? request.query.result : 'all';
+      if (!['all', 'correct', 'wrong'].includes(resultFilter)) {
+        return response.status(400).json({ error: 'Invalid submission result filter' });
+      }
       const logs = submissions.filter((submission) => {
         const challenge = challengeMap.get(submission.challenge_id);
-        if (!challenge) return !categoryFilter && !difficultyFilter;
-        if (categoryFilter && challenge.category !== categoryFilter) return false;
-        if (difficultyFilter && challenge.difficulty !== difficultyFilter) return false;
+        if (categoryFilter && challenge?.category !== categoryFilter) return false;
+        if (difficultyFilter && challenge?.difficulty !== difficultyFilter) return false;
+        if (resultFilter === 'correct' && submission.correct !== true) return false;
+        if (resultFilter === 'wrong' && submission.correct !== false) return false;
         return true;
       }).map((submission) => {
         const challenge = challengeMap.get(submission.challenge_id);
@@ -154,10 +171,11 @@ module.exports = async function handler(request, response) {
     }
 
     if (action === 'solves' && request.method === 'GET') {
-      const [submissions, challenges, profiles] = await Promise.all([
+      const [submissions, challenges, profiles, scoreResetAt] = await Promise.all([
         supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at'),
         supabaseRequest('challenges?select=id,name,category,difficulty,points'),
-        supabaseRequest('profiles?select=id,full_name,username')
+        supabaseRequest('profiles?select=id,full_name,username'),
+        getScoreResetAt()
       ]);
       const challengeMap = new Map(challenges.map((challenge) => [challenge.id, challenge]));
       const profileMap = new Map(profiles.map((profile) => [profile.id, profile]));
@@ -166,6 +184,7 @@ module.exports = async function handler(request, response) {
       const byUser = new Map();
 
       submissions.forEach((submission) => {
+        if (!countsTowardScore(submission, scoreResetAt)) return;
         const challenge = challengeMap.get(submission.challenge_id);
         if (!challenge) return;
         if (categoryFilter && challenge.category !== categoryFilter) return;
@@ -185,16 +204,17 @@ module.exports = async function handler(request, response) {
       return response.status(405).json({ error: 'Method not allowed' });
     }
 
-    const [profiles, submissions, challenges] = await Promise.all([
+    const [profiles, submissions, challenges, scoreResetAt] = await Promise.all([
       supabaseRequest('profiles?select=id,full_name,username'),
       supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at'),
-      supabaseRequest('challenges?select=id,name,category,points')
+      supabaseRequest('challenges?select=id,name,category,points'),
+      getScoreResetAt()
     ]);
     const points = new Map(challenges.map((challenge) => [challenge.id, challenge.points]));
     const scores = new Map();
     const firstSolveByChallenge = new Map();
     submissions.forEach((submission) => {
-      if (!submission.user_id) return;
+      if (!submission.user_id || !countsTowardScore(submission, scoreResetAt)) return;
       if (!scores.has(submission.user_id)) scores.set(submission.user_id, new Set());
       scores.get(submission.user_id).add(submission.challenge_id);
       if (submission.created_at) {
