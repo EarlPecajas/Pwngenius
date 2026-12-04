@@ -26,14 +26,16 @@ module.exports = async function handler(request, response) {
         profile = created?.[0];
       }
       const submissions = await supabaseRequest(
-        `submissions?user_id=eq.${encodeURIComponent(user.id)}&correct=eq.true&select=challenge_id`
+        `submissions?user_id=eq.${encodeURIComponent(user.id)}&select=challenge_id,correct`
       );
       const challenges = await supabaseRequest('challenges?select=id,points,category');
       const challengeDetails = new Map(challenges.map((challenge) => [
         challenge.id,
         { points: challenge.points, category: challenge.category || 'General' }
       ]));
-      const solvedIds = new Set(submissions.map((submission) => submission.challenge_id));
+      const correctSubmissions = submissions.filter((submission) => submission.correct);
+      const wrongSubmissionCount = submissions.length - correctSubmissions.length;
+      const solvedIds = new Set(correctSubmissions.map((submission) => submission.challenge_id));
       const totalScore = [...solvedIds].reduce((total, challengeId) => (
         total + (challengeDetails.get(challengeId)?.points || 0)
       ), 0);
@@ -51,6 +53,8 @@ module.exports = async function handler(request, response) {
         },
         totalScore,
         solvedCount: solvedIds.size,
+        correctSubmissionCount: correctSubmissions.length,
+        wrongSubmissionCount,
         categoryBreakdown
       });
     }

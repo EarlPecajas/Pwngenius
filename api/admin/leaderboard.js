@@ -105,22 +105,52 @@ module.exports = async function handler(request, response) {
 
     if (action === 'logs' && request.method === 'GET') {
       const [submissions, challenges, profiles] = await Promise.all([
-        supabaseRequest('submissions?correct=eq.true&select=user_id,challenge_id,created_at&order=created_at.desc'),
-        supabaseRequest('challenges?select=id,name'),
+        supabaseRequest('submissions?select=user_id,challenge_id,created_at,correct&order=created_at.desc'),
+        supabaseRequest('challenges?select=id,name,category,difficulty'),
         supabaseRequest('profiles?select=id,full_name,username')
       ]);
       const challengeMap = new Map(challenges.map((challenge) => [challenge.id, challenge]));
       const profileMap = new Map(profiles.map((profile) => [profile.id, profile]));
-      const logs = submissions.map((submission) => {
+      const categoryFilter = typeof request.query?.category === 'string' ? request.query.category : '';
+      const difficultyFilter = typeof request.query?.difficulty === 'string' ? request.query.difficulty : '';
+      const logs = submissions.filter((submission) => {
+        const challenge = challengeMap.get(submission.challenge_id);
+        if (!challenge) return !categoryFilter && !difficultyFilter;
+        if (categoryFilter && challenge.category !== categoryFilter) return false;
+        if (difficultyFilter && challenge.difficulty !== difficultyFilter) return false;
+        return true;
+      }).map((submission) => {
         const challenge = challengeMap.get(submission.challenge_id);
         const profile = profileMap.get(submission.user_id);
         return {
           userName: profile?.full_name || profile?.username || 'Unknown user',
           challengeName: challenge?.name || 'Deleted challenge',
-          submittedAt: submission.created_at || null
+          submittedAt: submission.created_at || null,
+          correct: submission.correct === true
         };
       });
       return response.status(200).json({ data: logs });
+    }
+
+    if (action === 'submission-stats' && request.method === 'GET') {
+      const [submissions, challenges] = await Promise.all([
+        supabaseRequest('submissions?select=challenge_id,correct'),
+        supabaseRequest('challenges?select=id,category,difficulty')
+      ]);
+      const challengeMap = new Map(challenges.map((challenge) => [challenge.id, challenge]));
+      const categoryFilter = typeof request.query?.category === 'string' ? request.query.category : '';
+      const difficultyFilter = typeof request.query?.difficulty === 'string' ? request.query.difficulty : '';
+      const filteredSubmissions = submissions.filter((submission) => {
+        const challenge = challengeMap.get(submission.challenge_id);
+        if (!challenge) return false;
+        if (categoryFilter && challenge.category !== categoryFilter) return false;
+        if (difficultyFilter && challenge.difficulty !== difficultyFilter) return false;
+        return true;
+      });
+      return response.status(200).json({
+        correctCount: filteredSubmissions.filter((submission) => submission.correct === true).length,
+        wrongCount: filteredSubmissions.filter((submission) => submission.correct === false).length
+      });
     }
 
     if (action === 'solves' && request.method === 'GET') {

@@ -317,7 +317,9 @@ async function loadProfile() {
   document.querySelector('#profile-username').value = profile.username || '';
   document.querySelector('#profile-score').textContent = result.totalScore || 0;
   document.querySelector('#profile-solved').textContent = result.solvedCount || 0;
+  document.querySelector('#profile-wrong-submissions').textContent = result.wrongSubmissionCount || 0;
   renderCategoryChart(result.categoryBreakdown || {});
+  renderSubmissionChart(result.correctSubmissionCount || 0, result.wrongSubmissionCount || 0);
 }
 
 function renderCategoryChart(categoryBreakdown) {
@@ -346,6 +348,25 @@ function renderCategoryChart(categoryBreakdown) {
   chart.style.background = `conic-gradient(${segments.join(', ')})`;
   chart.dataset.label = `${total} SOLVED`;
   legend.innerHTML = `<ul>${legendItems.join('')}</ul>`;
+}
+
+function renderSubmissionChart(correctCount, wrongCount) {
+  const chart = document.querySelector('#profile-submission-chart');
+  const legend = document.querySelector('#profile-submission-legend');
+  const total = correctCount + wrongCount;
+  if (!total) {
+    chart.style.background = 'conic-gradient(rgba(120, 134, 157, .12) 0 100%)';
+    chart.dataset.label = '0 ATTEMPTS';
+    legend.innerHTML = '<p class="category-empty">NO SUBMISSIONS RECORDED</p>';
+    return;
+  }
+  const correctPercentage = correctCount / total * 100;
+  chart.style.background = `conic-gradient(#3d8bff 0 ${correctPercentage}%, #ff5f6d ${correctPercentage}% 100%)`;
+  chart.dataset.label = `${total} ATTEMPTS`;
+  legend.innerHTML = `<ul>
+    <li><span class="category-dot" style="background:#3d8bff"></span><span>Correct submissions</span><strong>${correctCount} · ${Math.round(correctPercentage)}%</strong></li>
+    <li><span class="category-dot" style="background:#ff5f6d"></span><span>Wrong submissions</span><strong>${wrongCount} · ${Math.round(wrongCount / total * 100)}%</strong></li>
+  </ul>`;
 }
 
 async function loadLeaderboard() {

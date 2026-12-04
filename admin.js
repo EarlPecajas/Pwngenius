@@ -182,25 +182,45 @@ async function loadLeaderboardVisibility() {
   }
 }
 
-async function loadSolvesChart() {
+function getSolvesFilterQuery() {
   const category = document.querySelector('#solves-category').value;
   const difficulty = document.querySelector('#solves-difficulty').value;
   const query = new URLSearchParams();
   if (category) query.set('category', category);
   if (difficulty) query.set('difficulty', difficulty);
+  return query;
+}
+
+async function loadSolvesChart() {
+  const query = getSolvesFilterQuery();
   const queryParams = query.size ? `&${query}` : '';
   const { data } = await adminRequest(`/api/admin/leaderboard?action=solves${queryParams}`);
   renderSolvesChart(data);
+}
+
+async function loadSubmissionStats() {
+  const query = getSolvesFilterQuery();
+  const queryParams = query.size ? `&${query}` : '';
+  const { correctCount, wrongCount } = await adminRequest(
+    `/api/admin/leaderboard?action=submission-stats${queryParams}`
+  );
+  document.querySelector('#correct-submission-count').textContent = correctCount;
+  document.querySelector('#wrong-submission-count').textContent = wrongCount;
+  renderSubmissionStatsChart(correctCount, wrongCount);
 }
 
 async function loadSubmissionLogs() {
   const list = document.querySelector('#submission-logs-list');
   const count = document.querySelector('#submission-logs-count');
   try {
-    const { data } = await adminRequest('/api/admin/leaderboard?action=logs&nocache=' + Date.now());
+    const query = getSolvesFilterQuery();
+    const queryParams = query.size ? `&${query}` : '';
+    const { data } = await adminRequest(
+      `/api/admin/leaderboard?action=logs${queryParams}&nocache=${Date.now()}`
+    );
     count.textContent = `${data.length} ${data.length === 1 ? 'ENTRY' : 'ENTRIES'}`;
     if (!data.length) {
-      list.innerHTML = '<p class="submission-logs-empty">NO CORRECT SUBMISSIONS HAVE BEEN RECORDED</p>';
+      list.innerHTML = '<p class="submission-logs-empty">NO SUBMISSIONS HAVE BEEN RECORDED</p>';
       return;
     }
     list.innerHTML = data.map((log) => {
@@ -217,6 +237,7 @@ async function loadSubmissionLogs() {
       return `<div class="submission-log-row">
         <strong>${escapeHtml(log.userName)}</strong>
         <span>${escapeHtml(log.challengeName)}</span>
+        <span class="submission-result ${log.correct ? 'correct' : 'wrong'}">${log.correct ? 'CORRECT' : 'WRONG'}</span>
         <time>${escapeHtml(submittedAt)}</time>
       </div>`;
     }).join('');
@@ -224,6 +245,25 @@ async function loadSubmissionLogs() {
     count.textContent = '0 ENTRIES';
     list.innerHTML = `<p class="submission-logs-empty error">${escapeHtml(error.message)}</p>`;
   }
+}
+
+function renderSubmissionStatsChart(correctCount, wrongCount) {
+  const chart = document.querySelector('#submission-stats-chart');
+  const legend = document.querySelector('#submission-stats-legend');
+  const total = correctCount + wrongCount;
+  if (!total) {
+    chart.style.background = 'conic-gradient(rgba(120, 134, 157, .12) 0 100%)';
+    chart.dataset.label = '0 ATTEMPTS';
+    legend.innerHTML = '<p class="category-empty">NO SUBMISSIONS MATCH THIS FILTER</p>';
+    return;
+  }
+  const correctPercentage = correctCount / total * 100;
+  chart.style.background = `conic-gradient(#3d8bff 0 ${correctPercentage}%, #ff5f6d ${correctPercentage}% 100%)`;
+  chart.dataset.label = `${total} ATTEMPTS`;
+  legend.innerHTML = `<ul>
+    <li><span class="category-dot" style="background:#3d8bff"></span><span>Correct submissions</span><strong>${correctCount} · ${Math.round(correctPercentage)}%</strong></li>
+    <li><span class="category-dot" style="background:#ff5f6d"></span><span>Wrong submissions</span><strong>${wrongCount} · ${Math.round(wrongCount / total * 100)}%</strong></li>
+  </ul>`;
 }
 
 function renderSolvesChart(data) {
@@ -685,8 +725,7 @@ document.querySelectorAll('.admin-nav-button').forEach((button) => {
     }
     if (view === 'solves') {
       try {
-        await loadSolvesChart();
-        await loadSubmissionLogs();
+        await Promise.all([loadSolvesChart(), loadSubmissionStats(), loadSubmissionLogs()]);
       } catch (error) {
         document.querySelector('#solves-chart-legend').innerHTML =
           `<p class="form-status error">${escapeHtml(error.message)}</p>`;
@@ -783,7 +822,7 @@ document.querySelector('#reset-scores-button').addEventListener('click', async (
     status.className = 'form-status success';
     await loadLeaderboard();
     if (!document.querySelector('#solves-view').classList.contains('hidden')) {
-      await Promise.all([loadSolvesChart(), loadSubmissionLogs()]);
+      await Promise.all([loadSolvesChart(), loadSubmissionStats(), loadSubmissionLogs()]);
     }
   } catch (error) {
     status.textContent = error.message;
@@ -791,8 +830,18 @@ document.querySelector('#reset-scores-button').addEventListener('click', async (
   }
 });
 
-document.querySelector('#solves-category').addEventListener('change', () => loadSolvesChart());
-document.querySelector('#solves-difficulty').addEventListener('change', () => loadSolvesChart());
+document.querySelector('#solves-category').addEventListener('change', () => {
+  Promise.all([loadSolvesChart(), loadSubmissionStats(), loadSubmissionLogs()]).catch((error) => {
+    document.querySelector('#solves-chart-legend').innerHTML =
+      `<p class="form-status error">${escapeHtml(error.message)}</p>`;
+  });
+});
+document.querySelector('#solves-difficulty').addEventListener('change', () => {
+  Promise.all([loadSolvesChart(), loadSubmissionStats(), loadSubmissionLogs()]).catch((error) => {
+    document.querySelector('#solves-chart-legend').innerHTML =
+      `<p class="form-status error">${escapeHtml(error.message)}</p>`;
+  });
+});
 
 document.querySelector('#admin-login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
