@@ -136,8 +136,6 @@ function renderChallenges() {
           <span class="challenge-meta">${escapeHtml(challenge.category)} / ${escapeHtml(challenge.difficulty)}</span>
           <strong>${escapeHtml(challenge.name)}</strong>
           <span class="challenge-score">${challenge.points} PTS</span>
-          <span class="challenge-solve-count">${challenge.solveCount || 0} SOLVE${challenge.solveCount === 1 ? '' : 'S'}</span>
-          <span class="challenge-meta">${challenge.submissionLimit ? `${challenge.submissionCount || 0}/${challenge.submissionLimit} SUBMISSIONS` : 'UNLIMITED SUBMISSIONS'}</span>
           ${challenge.files?.length ? `<span class="challenge-meta">${challenge.files.length} DOWNLOADABLE FILE${challenge.files.length === 1 ? '' : 'S'}</span>` : ''}
           <span class="challenge-solved${challenge.solved ? '' : ' hidden'}">✓ SOLVED</span>
         `}
