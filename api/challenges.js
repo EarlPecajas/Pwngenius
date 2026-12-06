@@ -51,6 +51,7 @@ function normalizeWebsiteUrl(value) {
 }
 
 const UNLOCK_GATE_SETTING = 'challenge_unlock_gate_id';
+const MAX_CHALLENGE_FILE_SIZE = 15 * 1024 * 1024;
 
 async function getUnlockGateId() {
   const settings = await supabaseRequest(
@@ -129,10 +130,20 @@ async function ensureChallengeFilesBucket() {
     await supabaseStorageRequest('bucket', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: 'challenge-files', name: 'challenge-files', public: true })
+      body: JSON.stringify({
+        id: 'challenge-files',
+        name: 'challenge-files',
+        public: true,
+        file_size_limit: MAX_CHALLENGE_FILE_SIZE
+      })
     });
   } catch (error) {
     if (!String(error.message).includes('409') && !String(error.message).includes('already')) throw error;
+    await supabaseStorageRequest('bucket/challenge-files', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file_size_limit: MAX_CHALLENGE_FILE_SIZE })
+    });
   }
 }
 
@@ -149,8 +160,8 @@ async function uploadChallengeFiles(challengeId, files) {
     if (!match) throw new Error(`Invalid file data for ${file.name}`);
     const buffer = Buffer.from(match[2], 'base64');
     if (!buffer.length) throw new Error(`Empty file: ${file.name}`);
-    if (buffer.length > 4 * 1024 * 1024) {
-      throw new Error(`File exceeds 4 MB: ${file.name}`);
+    if (buffer.length > MAX_CHALLENGE_FILE_SIZE) {
+      throw new Error(`File exceeds 15 MB: ${file.name}`);
     }
     const contentType = /\.zip$/i.test(file.name)
       ? 'application/zip'
@@ -318,8 +329,8 @@ module.exports = async function handler(request, response) {
         if (!id || !name || !Number.isInteger(fileSize) || fileSize < 1) {
           return response.status(400).json({ error: 'Challenge ID, file name, and file size are required' });
         }
-        if (fileSize > 4 * 1024 * 1024) {
-          return response.status(400).json({ error: `File exceeds 4 MB: ${name}` });
+        if (fileSize > MAX_CHALLENGE_FILE_SIZE) {
+          return response.status(400).json({ error: `File exceeds 15 MB: ${name}` });
         }
 
         await ensureChallengeFilesBucket();

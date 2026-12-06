@@ -8,6 +8,7 @@ const DIFFICULTY_POINTS = {
   'Super Hard': [200],
   Insane: [500]
 };
+const MAX_CHALLENGE_FILE_SIZE = 15 * 1024 * 1024;
 
 function syncDifficultyPoints(form, difficulty, preferredPoints) {
   const pointsSelect = form.elements.points;
@@ -22,6 +23,16 @@ function syncDifficultyPoints(form, difficulty, preferredPoints) {
 
 function normalizeHintValues(hints) {
   return hints.map((hint) => String(hint).trim()).filter(Boolean);
+}
+
+function validateSelectedChallengeFiles(form) {
+  const input = form.elements.challenge_files;
+  if (!input) return;
+  for (const file of input.files) {
+    if (file.size > MAX_CHALLENGE_FILE_SIZE) {
+      throw new Error(`File exceeds 15 MB: ${file.name}`);
+    }
+  }
 }
 
 function addHintRow(container, value = '') {
@@ -101,9 +112,6 @@ async function uploadSelectedChallengeFiles(challengeId, form, statusElement) {
   const input = form.elements.challenge_files;
   if (!input || !input.files.length) return;
   for (const file of input.files) {
-    if (file.size > 4 * 1024 * 1024) {
-      throw new Error(`File exceeds 4 MB: ${file.name}`);
-    }
     statusElement.textContent = `UPLOADING ${file.name}...`;
     const { path, token } = await adminRequest('/api/challenges', {
       method: 'POST',
@@ -463,6 +471,7 @@ async function updateChallenge(event, form) {
   values.unlock_gate = form.elements.unlock_gate.checked;
   delete values.challenge_files;
   try {
+    validateSelectedChallengeFiles(form);
     await adminRequest('/api/challenges', { method: 'PATCH', body: JSON.stringify(values) });
     await uploadSelectedChallengeFiles(form.dataset.challengeId, form, statusElement);
     statusElement.textContent = 'SAVED';
@@ -589,6 +598,7 @@ document.querySelector('#challenge-form').addEventListener('submit', async (even
   values.unlock_gate = form.elements.unlock_gate.checked;
   delete values.challenge_files;
   try {
+    validateSelectedChallengeFiles(form);
     const { challenge } = await adminRequest('/api/challenges', { method: 'POST', body: JSON.stringify(values) });
     await uploadSelectedChallengeFiles(challenge.id, form, document.querySelector('#challenge-status'));
     form.reset();
